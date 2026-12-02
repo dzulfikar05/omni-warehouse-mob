@@ -12,6 +12,7 @@ class OfflineDb {
 
   static const _syncQueueBoxName = 'sync_queue';
   static const _automaticSyncSettingKey = 'automatic_sync_enabled';
+  static const _languageSettingKey = 'app_language';
   static Database? _database;
 
   static Future<void> init({
@@ -236,13 +237,31 @@ class OfflineDb {
       whereArgs: [_automaticSyncSettingKey],
       limit: 1,
     );
-    return rows.isNotEmpty && rows.single['setting_value'] == 'true';
+    return rows.isEmpty || rows.single['setting_value'] == 'true';
   }
 
   static Future<void> setAutomaticSyncEnabled(bool enabled) async {
     await database.insert('app_settings', {
       'setting_key': _automaticSyncSettingKey,
       'setting_value': enabled ? 'true' : 'false',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  static Future<String> getLanguageCode() async {
+    final rows = await database.query(
+      'app_settings',
+      columns: ['setting_value'],
+      where: 'setting_key = ?',
+      whereArgs: [_languageSettingKey],
+      limit: 1,
+    );
+    return rows.isEmpty ? 'id' : rows.single['setting_value'] as String;
+  }
+
+  static Future<void> setLanguageCode(String languageCode) async {
+    await database.insert('app_settings', {
+      'setting_key': _languageSettingKey,
+      'setting_value': languageCode,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 

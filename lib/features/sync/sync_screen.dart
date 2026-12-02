@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,8 +26,6 @@ class SyncItemModel {
     required this.statusColor,
     required this.statusBg,
     required this.time,
-    required this.size,
-    required this.uuid,
     required this.icon,
     required this.payloadJson,
     required this.createdAt,
@@ -42,8 +41,6 @@ class SyncItemModel {
   final Color statusColor;
   final Color statusBg;
   final String time;
-  final String size;
-  final String uuid;
   final IconData icon;
   final Map<String, dynamic> payloadJson;
   final DateTime createdAt;
@@ -120,10 +117,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   total + (int.tryParse(item['po_qty'].toString()) ?? 0),
             );
             final createdAt = DateTime.parse(row['created_at'] as String);
-            final jsonSize = utf8.encode(jsonEncode(payloadMap)).length;
             return SyncItemModel(
               id: id,
-              title: 'Inbound $id',
+              title: 'Inbound',
               subtitle:
                   '${metadataMap['supplier_name'] ?? 'Supplier'} • $totalUnits unit',
               statusLabel: status == 'error'
@@ -137,8 +133,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
                   '${createdAt.toLocal().minute.toString().padLeft(2, '0')}',
-              size: '${(jsonSize / 1024).toStringAsFixed(1)} KB',
-              uuid: 'ID lokal: $id',
               icon: Icons.move_to_inbox_rounded,
               payloadJson: payloadMap,
               createdAt: createdAt,
@@ -159,10 +153,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   total + (int.tryParse(item['so_qty'].toString()) ?? 0),
             );
             final createdAt = DateTime.parse(row['created_at'] as String);
-            final jsonSize = utf8.encode(jsonEncode(payloadMap)).length;
             return SyncItemModel(
               id: id,
-              title: 'Outbound $id',
+              title: 'Outbound',
               subtitle:
                   '${metadataMap['customer_name'] ?? 'Customer'} • $totalUnits unit',
               statusLabel: status == 'error'
@@ -176,8 +169,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
                   '${createdAt.toLocal().minute.toString().padLeft(2, '0')}',
-              size: '${(jsonSize / 1024).toStringAsFixed(1)} KB',
-              uuid: 'ID lokal: $id',
               icon: Icons.outbox_rounded,
               payloadJson: payloadMap,
               createdAt: createdAt,
@@ -199,10 +190,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   total + (int.tryParse(item['quantity'].toString()) ?? 0),
             );
             final createdAt = DateTime.parse(row['created_at'] as String);
-            final jsonSize = utf8.encode(jsonEncode(payloadMap)).length;
             return SyncItemModel(
               id: id,
-              title: 'Transfer $id',
+              title: 'Stock Transfer',
               subtitle:
                   '${items.length} SKU • $totalUnits unit • ${metadataMap['operator_name'] ?? 'Operator'}',
               statusLabel: status == 'error'
@@ -216,8 +206,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
                   '${createdAt.toLocal().minute.toString().padLeft(2, '0')}',
-              size: '${(jsonSize / 1024).toStringAsFixed(1)} KB',
-              uuid: 'ID lokal: $id',
               icon: Icons.swap_horiz_rounded,
               payloadJson: payloadMap,
               createdAt: createdAt,
@@ -239,13 +227,12 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   total + (int.tryParse(item['physical_qty'].toString()) ?? 0),
             );
             final createdAt = DateTime.parse(row['created_at'] as String);
-            final jsonSize = utf8.encode(jsonEncode(payloadMap)).length;
             final sessionCode = metadataMap['session_code']?.toString() ??
                 payloadMap['session_code']?.toString() ??
                 'Sesi Opname';
             return SyncItemModel(
               id: id,
-              title: 'Opname $sessionCode',
+              title: 'Stock Opname $sessionCode',
               subtitle: '${items.length} item • $totalQty unit',
               statusLabel: status == 'error'
                   ? 'Gagal: ${error ?? 'perlu diperiksa'}'
@@ -258,8 +245,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
                   '${createdAt.toLocal().minute.toString().padLeft(2, '0')}',
-              size: '${(jsonSize / 1024).toStringAsFixed(1)} KB',
-              uuid: 'ID lokal: $id',
               icon: Icons.fact_check_outlined,
               payloadJson: payloadMap,
               createdAt: createdAt,
@@ -485,7 +470,14 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   void _showPayloadModal(SyncItemModel item) {
     final prettyJson = const JsonEncoder.withIndent(
       '  ',
-    ).convert(item.payloadJson);
+    ).convert(
+      Map<String, dynamic>.from(item.payloadJson)
+        ..remove('local_uuid')
+        ..remove('transaction_uuid')
+        ..remove('client_uuid')
+        ..remove('local_id')
+        ..remove('uuid'),
+    );
 
     showModalBottomSheet(
       context: context,
@@ -524,14 +516,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      item.uuid,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'RobotoMono',
-                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -1014,7 +998,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Metadata Strip: Time, Size, UUID
+          // Metadata Strip: Time
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -1036,43 +1020,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       item.time,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF434655),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.data_usage_rounded,
-                      size: 13,
-                      color: Color(0xFF434655),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      item.size,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF434655),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.fingerprint_rounded,
-                      size: 13,
-                      color: Color(0xFF434655),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      item.uuid,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'RobotoMono',
                         color: Color(0xFF434655),
                         fontWeight: FontWeight.w600,
                       ),

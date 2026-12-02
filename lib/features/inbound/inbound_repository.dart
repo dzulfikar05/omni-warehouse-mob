@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
@@ -24,10 +25,17 @@ class InboundMasterOptions {
 }
 
 class InboundListResult {
-  const InboundListResult({required this.manifests, required this.stats});
+  const InboundListResult({
+    required this.manifests,
+    required this.stats,
+    this.currentPage = 1,
+    this.lastPage = 1,
+  });
 
   final List<InboundManifest> manifests;
   final InboundStats stats;
+  final int currentPage;
+  final int lastPage;
 }
 
 abstract class InboundRepository {
@@ -87,32 +95,43 @@ class ApiInboundRepository implements InboundRepository {
         response.data is Map ? response.data['data'] : null,
         'Format master data inbound tidak valid.',
       );
-      final suppliers = (data['suppliers'] as List? ?? [])
-          .map(
-            (item) => InboundSupplier.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
-          )
-          .toList();
-      final products = (data['products'] as List? ?? [])
-          .map(
-            (item) => InboundProductMaster.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
-          )
-          .toList();
+      return _parseMasterOptions(data);
+    } on DioException catch (error) {
+      final failure = _mapFailure(
+        error,
+        'Gagal memuat master data supplier/item.',
+      );
+      if (failure is NetworkException && ownerKey != null) {
+        final cached = await OfflineDb.getCachedInboundOptions(
+          tenantSlug: slug,
+          ownerKey: ownerKey!,
+        );
+        if (cached != null) return _parseMasterOptions(cached);
+      }
+      throw failure;
+    }
+  }
 
-      return InboundMasterOptions(
-        suppliers: suppliers,
-        products: products,
+  InboundMasterOptions _parseMasterOptions(Map<String, dynamic> data) =>
+      InboundMasterOptions(
+        suppliers: (data['suppliers'] as List? ?? [])
+            .map(
+              (item) => InboundSupplier.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList(),
+        products: (data['products'] as List? ?? [])
+            .map(
+              (item) => InboundProductMaster.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList(),
         availableRacks: (data['available_racks'] as List? ?? [])
             .map((item) => item.toString())
             .toList(),
       );
-    } on DioException catch (error) {
-      throw _mapFailure(error, 'Gagal memuat master data supplier/item.');
-    }
-  }
 
   @override
   Future<InboundListResult> getManifests(
@@ -124,7 +143,12 @@ class ApiInboundRepository implements InboundRepository {
         ApiEndpoints.inboundList(slug),
         queryParameters: filters,
       );
-      final result = _parseManifestList(response.data);
+      final requestedPage =
+          int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+      final result = _parseManifestList(
+        response.data,
+        fallbackPage: requestedPage,
+      );
       if (ownerKey != null) {
         await OfflineDb.cacheListSnapshot(
           tenantSlug: slug,
@@ -133,31 +157,109 @@ class ApiInboundRepository implements InboundRepository {
           filters: filters,
           payload: response.data,
         );
+        await _prefetchManifestDetails(slug, result.manifests);
       }
       return result;
     } on DioException catch (error) {
       final failure = _mapFailure(error, 'Gagal mengambil daftar manifes.');
       if (failure is NetworkException && ownerKey != null) {
-        final cached = await OfflineDb.getCachedListSnapshot(
-          tenantSlug: slug,
-          ownerKey: ownerKey!,
-          feature: 'inbound',
+        final cachedResult = await _getCachedManifestHistory(
+          slug,
           filters: filters,
         );
-        if (cached != null) return _parseManifestList(cached);
+        if (cachedResult != null) return cachedResult;
       }
       throw failure;
     }
   }
 
-  InboundListResult _parseManifestList(dynamic responseData) {
+  Future<InboundListResult?> _getCachedManifestHistory(
+    String slug, {
+    required Map<String, dynamic> filters,
+  }) async {
+    final firstPage = int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+    final firstSnapshot = await OfflineDb.getCachedListSnapshot(
+      tenantSlug: slug,
+      ownerKey: ownerKey!,
+      feature: 'inbound',
+      filters: filters,
+    );
+    if (firstSnapshot == null) return null;
+
+    final firstResult = _parseManifestList(
+      firstSnapshot,
+      fallbackPage: firstPage,
+    );
+    if (filters.isNotEmpty || firstPage != 1 || firstResult.lastPage <= 1) {
+      return firstResult;
+    }
+
+    final manifests = [...firstResult.manifests];
+    final seenCodes = manifests
+        .map((manifest) => manifest.code)
+        .where((code) => code.isNotEmpty)
+        .toSet();
+    for (var page = 2; page <= firstResult.lastPage; page++) {
+      final snapshot = await OfflineDb.getCachedListSnapshot(
+        tenantSlug: slug,
+        ownerKey: ownerKey!,
+        feature: 'inbound',
+        filters: {'page': page},
+      );
+      if (snapshot == null) break;
+      final result = _parseManifestList(snapshot, fallbackPage: page);
+      if (result.currentPage != page) break;
+      manifests.addAll(
+        result.manifests.where(
+          (manifest) => manifest.code.isEmpty || seenCodes.add(manifest.code),
+        ),
+      );
+    }
+    return InboundListResult(
+      manifests: manifests,
+      stats: firstResult.stats,
+      currentPage: 1,
+      lastPage: firstResult.lastPage,
+    );
+  }
+
+  Future<void> _prefetchManifestDetails(
+    String slug,
+    List<InboundManifest> manifests,
+  ) async {
+    for (var start = 0; start < manifests.length; start += 4) {
+      final end = start + 4 < manifests.length ? start + 4 : manifests.length;
+      await Future.wait(
+        manifests.sublist(start, end).map((manifest) async {
+          if (manifest.code.isEmpty || manifest.code.startsWith('LOCAL-')) {
+            return;
+          }
+          try {
+            await getManifestDetail(slug, manifest.code);
+          } on AppException catch (error) {
+            debugPrint(
+              'Gagal menyimpan cache detail inbound ${manifest.code}: $error',
+            );
+          }
+        }),
+      );
+    }
+  }
+
+  InboundListResult _parseManifestList(
+    dynamic responseData, {
+    int fallbackPage = 1,
+  }) {
     final envelope = _asMap(responseData, 'Format daftar inbound tidak valid.');
     final data = _asMap(envelope['data'], 'Data daftar inbound tidak valid.');
     final rawManifestPage = data['manifests'];
+    final pageData = rawManifestPage is Map
+        ? Map<String, dynamic>.from(rawManifestPage)
+        : const <String, dynamic>{};
     final rawManifests = rawManifestPage is List
         ? rawManifestPage
-        : rawManifestPage is Map
-            ? rawManifestPage['data']
+        : pageData.isNotEmpty
+            ? pageData['data']
             : null;
 
     if (rawManifests is! List) {
@@ -181,6 +283,18 @@ class ApiInboundRepository implements InboundRepository {
     return InboundListResult(
       manifests: manifests,
       stats: InboundStats.fromJson(summary, manifests: manifests),
+      currentPage: int.tryParse(
+            pageData['current_page']?.toString() ??
+                data['current_page']?.toString() ??
+                '',
+          ) ??
+          fallbackPage,
+      lastPage: int.tryParse(
+            pageData['last_page']?.toString() ??
+                data['last_page']?.toString() ??
+                '',
+          ) ??
+          fallbackPage,
     );
   }
 
@@ -191,41 +305,61 @@ class ApiInboundRepository implements InboundRepository {
   ) async {
     try {
       final response = await _dio.get(ApiEndpoints.inboundDetail(slug, code));
-      final envelope = _asMap(
-        response.data,
-        'Format detail inbound tidak valid.',
-      );
-      final data = _asMap(envelope['data'], 'Detail manifes tidak tersedia.');
-      final manifestData = _asMap(
-        data['manifest'],
-        'Data manifes tidak valid.',
-      );
-      final itemData = data['items'];
-      final locationData = data['available_locations'];
-      final items = (itemData is List ? itemData : const [])
-          .map(
-            (item) =>
-                InboundItem.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
-      final locations = (locationData is List ? locationData : const [])
-          .map(
-            (item) => InboundLocation.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
-          )
-          .where((location) => location.rackCode.isNotEmpty)
-          .toList();
-
-      manifestData['items'] = itemData;
-      return InboundManifestDetail(
-        manifest: InboundManifest.fromJson(manifestData),
-        items: items,
-        locations: locations,
-      );
+      final detail = _parseManifestDetail(response.data);
+      if (ownerKey != null) {
+        await OfflineDb.cacheListSnapshot(
+          tenantSlug: slug,
+          ownerKey: ownerKey!,
+          feature: 'inbound_detail',
+          filters: {'manifest_code': code},
+          payload: response.data,
+        );
+      }
+      return detail;
     } on DioException catch (error) {
-      throw _mapFailure(error, 'Gagal memuat detail manifes.');
+      final failure = _mapFailure(error, 'Gagal memuat detail manifes.');
+      if (failure is NetworkException && ownerKey != null) {
+        final cached = await OfflineDb.getCachedListSnapshot(
+          tenantSlug: slug,
+          ownerKey: ownerKey!,
+          feature: 'inbound_detail',
+          filters: {'manifest_code': code},
+        );
+        if (cached != null) return _parseManifestDetail(cached);
+      }
+      throw failure;
     }
+  }
+
+  InboundManifestDetail _parseManifestDetail(dynamic responseData) {
+    final envelope = _asMap(responseData, 'Format detail inbound tidak valid.');
+    final data = _asMap(envelope['data'], 'Detail manifes tidak tersedia.');
+    final manifestData = _asMap(
+      data['manifest'],
+      'Data manifes tidak valid.',
+    );
+    final rawItems = data['items'];
+    final items = (rawItems is List ? rawItems : const [])
+        .map(
+          (item) =>
+              InboundItem.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList();
+    final rawLocations = data['available_locations'];
+    final locations = (rawLocations is List ? rawLocations : const [])
+        .map(
+          (item) => InboundLocation.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .where((location) => location.rackCode.isNotEmpty)
+        .toList();
+    manifestData['items'] = rawItems;
+    return InboundManifestDetail(
+      manifest: InboundManifest.fromJson(manifestData),
+      items: items,
+      locations: locations,
+    );
   }
 
   @override
@@ -246,8 +380,7 @@ class ApiInboundRepository implements InboundRepository {
       );
       if (response.data is Map && response.data['success'] == false) {
         throw ServerException(
-          response.data['message']?.toString() ??
-              'Gagal membuat manifes baru.',
+          response.data['message']?.toString() ?? 'Gagal membuat manifes baru.',
         );
       }
     } on DioException catch (error) {

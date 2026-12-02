@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_provider.dart';
+import '../../core/localization/app_language_provider.dart';
 import '../../core/offline/offline_db.dart';
 import '../../core/offline/offline_identity.dart';
 import '../../core/offline/sync_manager.dart';
@@ -24,7 +26,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _hapticEnabled = true;
-  bool _automaticSyncEnabled = false;
+  bool _automaticSyncEnabled = true;
   bool _isLoadingSyncSetting = true;
   bool _isSavingSyncSetting = false;
 
@@ -75,6 +77,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _isSavingSyncSetting = false);
+    }
+  }
+
+  Future<void> _setLanguage(String languageCode) async {
+    try {
+      await ref.read(appLanguageProvider.notifier).setLanguage(languageCode);
+    } catch (error) {
+      if (mounted) {
+        OmniSnackbar.show(
+          context,
+          message: 'Gagal menyimpan bahasa: $error',
+          icon: Icons.error_outline_rounded,
+        );
+      }
     }
   }
 
@@ -147,15 +163,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               _buildIdentityCard(userName, initials, tenantName),
               const SizedBox(height: 14),
 
-              // 2. Handheld Terminal & Hardware Diagnostics Card
-              _buildTerminalCard(),
-              const SizedBox(height: 14),
-
-              // 3. Settings Group
+              // 2. Settings Group
               _buildSettingsCard(),
               const SizedBox(height: 16),
 
-              // 4. Action Buttons
+              // 3. Action Buttons
               _buildActionButtons(context),
             ],
           ),
@@ -327,241 +339,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-
-                  // Quick Terminal Stats Strip (2 Columns)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        _buildStatCol('ID PEGAWAI', 'WH-90241', isMono: true),
-                        Container(
-                          width: 1,
-                          height: 32,
-                          color: AppColors.border,
-                        ),
-                        _buildStatCol('BERGABUNG', '10 Jan 2023'),
-                      ],
-                    ),
-                  ),
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCol(
-    String label,
-    String value, {
-    bool isMono = false,
-    bool isDot = false,
-  }) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textMuted,
-                letterSpacing: 0.4,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                if (isDot) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.warning,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: isMono ? 'RobotoMono' : null,
-                      color: isDot ? AppColors.warning : AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTerminalCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.phonelink_setup_rounded,
-                      color: AppColors.primary,
-                      size: 16,
-                    ),
-                    SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Terminal Scanner Handheld',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2.5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.successLight,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.successBorder),
-                ),
-                child: const Text(
-                  'CONNECTED',
-                  style: TextStyle(
-                    color: AppColors.success,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'RobotoMono',
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceAlt,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.qr_code_scanner_rounded,
-                      color: AppColors.textPrimary,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Zebra TC26 Android Terminal',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Laser Wedge #04 • Baterai 88%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'RobotoMono',
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    OmniSnackbar.show(
-                      context,
-                      message: 'Scanner Zebra telah dikalibrasi ulang',
-                      icon: Icons.tune_rounded,
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Text(
-                      'Uji Laser',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ],
@@ -570,6 +349,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _buildSettingsCard() {
+    final languageCode = ref.watch(appLanguageProvider).languageCode;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -599,49 +379,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Ubah Kata Sandi
-          _buildSettingsTile(
-            icon: Icons.lock_reset_rounded,
-            iconColor: AppColors.primary,
-            iconBg: AppColors.primaryLight,
-            title: 'Ubah Kata Sandi',
-            subtitle: 'Terakhir diperbarui 45 hari lalu',
-            trailing: const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textMuted,
-            ),
-            onTap: () {
-              OmniSnackbar.show(
-                context,
-                message:
-                    'Fitur ganti kata sandi dapat diakses lewat Web Portal',
-                icon: Icons.info_outline_rounded,
-              );
-            },
-          ),
-          const Divider(height: 14, color: Color(0xFFF1F5F9)),
-
           // Bahasa Antarmuka
           _buildSettingsTile(
             icon: Icons.translate_rounded,
             iconColor: AppColors.textSecondary,
             iconBg: const Color(0xFFF1F5F9),
             title: 'Bahasa Antarmuka',
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: AppColors.primaryBorder),
-              ),
-              child: const Text(
-                'Bahasa Indonesia',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
+            trailing: DropdownButton<String>(
+              value: languageCode,
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(
+                  value: 'id',
+                  child: Text('Bahasa Indonesia'),
                 ),
-              ),
+                DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: (value) {
+                if (value != null) _setLanguage(value);
+              },
             ),
           ),
           const Divider(height: 14, color: Color(0xFFF1F5F9)),

@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../shared/utils/connectivity_checker.dart';
@@ -74,10 +76,14 @@ class _InboundScannerScreenState extends ConsumerState<InboundScannerScreen> {
       if (availableRacks.isEmpty &&
           _availableRacks.isEmpty &&
           !detail.manifest.isOfflinePending) {
-        final options = await ref
-            .read(inboundDataSourceProvider)
-            .getMasterOptions(ref.read(inboundTenantSlugProvider));
-        availableRacks = options.availableRacks;
+        try {
+          final options = await ref
+              .read(inboundDataSourceProvider)
+              .getMasterOptions(ref.read(inboundTenantSlugProvider));
+          availableRacks = options.availableRacks;
+        } on NetworkException {
+          availableRacks = const [];
+        }
       }
       if (!mounted) return;
 

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
@@ -339,6 +340,9 @@ class OfflineStockOpnameRepository implements StockOpnameRepository {
   }) async {
     try {
       final result = await api.getSessions(tenantSlug, page: page);
+      if (!result.isOfflineSnapshot) {
+        await _prefetchSessionDetails(tenantSlug, result.sessions);
+      }
       if (!result.isOfflineSnapshot || page != 1) return result;
 
       final cachedSessions = await OfflineDb.getCachedOpnameSessions(
@@ -388,7 +392,6 @@ class OfflineStockOpnameRepository implements StockOpnameRepository {
         tenantSlug: tenantSlug,
         ownerKey: ownerKey,
       );
-      if (cachedSessions.isEmpty) rethrow;
       final sessions = <StockOpnameSessionSummary>[];
       for (final cached in cachedSessions) {
         final session = await _applyPending(
@@ -418,6 +421,31 @@ class OfflineStockOpnameRepository implements StockOpnameRepository {
         currentPage: 1,
         lastPage: 1,
         total: sessions.length,
+      );
+    }
+  }
+
+  Future<void> _prefetchSessionDetails(
+    String tenantSlug,
+    List<StockOpnameSessionSummary> sessions,
+  ) async {
+    for (var start = 0; start < sessions.length; start += 4) {
+      final end = start + 4 < sessions.length ? start + 4 : sessions.length;
+      await Future.wait(
+        sessions.sublist(start, end).map((summary) async {
+          if (summary.id <= 0) return;
+          try {
+            await getSessionDetail(
+              tenantSlug,
+              sessionId: summary.id,
+              sessionCode: summary.sessionCode,
+            );
+          } on AppException catch (error) {
+            debugPrint(
+              'Gagal menyimpan cache sesi opname ${summary.sessionCode}: $error',
+            );
+          }
+        }),
       );
     }
   }

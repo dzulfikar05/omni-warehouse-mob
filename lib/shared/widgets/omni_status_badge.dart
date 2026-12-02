@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import '../../core/theme/app_colors.dart';
 
 enum OmniBadgeVariant {

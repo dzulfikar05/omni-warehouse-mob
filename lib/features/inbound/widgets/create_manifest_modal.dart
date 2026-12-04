@@ -9,6 +9,7 @@ import '../../../core/offline/offline_db.dart';
 import '../../../core/offline/offline_identity.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/omni_snackbar.dart';
+import '../../../shared/widgets/searchable_dropdown_form_field.dart';
 import '../inbound_local_id.dart';
 import '../inbound_model.dart';
 import '../inbound_repository.dart';
@@ -285,7 +286,7 @@ class _CreateManifestModalState extends ConsumerState<CreateManifestModal> {
       OmniSnackbar.show(
         context,
         message: savedOffline
-            ? 'Tidak ada jaringan. Manifes inbound disimpan di perangkat dan akan dikirim saat jaringan tersedia.'
+            ? 'Data tersimpan pada perangkat lokal. Manifes inbound akan disinkronkan saat jaringan tersedia.'
             : 'Manifes PO inbound berhasil dibuat.',
         icon: savedOffline
             ? Icons.cloud_off_rounded
@@ -406,29 +407,14 @@ class _CreateManifestModalState extends ConsumerState<CreateManifestModal> {
                         children: [
                           const _FieldLabel('Pilih Supplier / Pemasok'),
                           const SizedBox(height: 7),
-                          DropdownButtonFormField<InboundSupplier>(
+                          SearchableDropdownFormField<InboundSupplier>(
                             initialValue: _selectedSupplier,
-                            isExpanded: true,
-                            hint: const Text('Pilih Supplier...'),
-                            items: _suppliers
-                                .map(
-                                  (
-                                    supplier,
-                                  ) =>
-                                      DropdownMenuItem<InboundSupplier>(
-                                    value: supplier,
-                                    child: Text(
-                                      supplier.code.isNotEmpty &&
-                                              supplier.code !=
-                                                  supplier.id.toString()
-                                          ? '${supplier.code} - ${supplier.name}'
-                                          : supplier.name,
-                                      softWrap: true,
-                                      maxLines: 2,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
+                            options: _suppliers,
+                            labelBuilder: (supplier) =>
+                                supplier.code.isNotEmpty &&
+                                    supplier.code != supplier.id.toString()
+                                ? '${supplier.code} - ${supplier.name}'
+                                : supplier.name,
                             onChanged: _isSubmitting
                                 ? null
                                 : (value) =>
@@ -514,67 +500,12 @@ class _CreateManifestModalState extends ConsumerState<CreateManifestModal> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            DropdownButtonFormField<
+                                            SearchableDropdownFormField<
                                                 InboundProductMaster>(
                                               initialValue: item.product,
-                                              isExpanded: true,
-                                              items: _products
-                                                  .map(
-                                                    (product) => DropdownMenuItem<
-                                                        InboundProductMaster>(
-                                                      value: product,
-                                                      child: Column(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Text(
-                                                            product.sku,
-                                                            softWrap: true,
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 12,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                            ),
-                                                          ),
-                                                          Text(
-                                                            product.name,
-                                                            softWrap: true,
-                                                            maxLines: 2,
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 11,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                              selectedItemBuilder: (context) =>
-                                                  _products
-                                                      .map(
-                                                        (product) => Align(
-                                                          alignment: Alignment
-                                                              .centerLeft,
-                                                          child: Text(
-                                                            product.sku,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 12,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      )
-                                                      .toList(),
+                                              options: _products,
+                                              labelBuilder: (product) =>
+                                                  '${product.sku} - ${product.name}',
                                               onChanged: _isSubmitting
                                                   ? null
                                                   : (value) {
@@ -665,28 +596,20 @@ class _CreateManifestModalState extends ConsumerState<CreateManifestModal> {
                                                   ],
                                                 ),
                                                 const SizedBox(height: 8),
-                                                DropdownButtonFormField<String>(
+                                                SearchableDropdownFormField<
+                                                    String>(
                                                   initialValue:
                                                       _availableRacks.contains(
                                                     item.targetRack,
                                                   )
                                                           ? item.targetRack
                                                           : null,
-                                                  isExpanded: true,
+                                                  options: _availableRacks,
+                                                  labelBuilder: (rack) => rack,
                                                   decoration: _inputDecoration(
                                                     hint:
                                                         'Rak tujuan (opsional)',
                                                   ),
-                                                  items: _availableRacks
-                                                      .map(
-                                                        (rack) =>
-                                                            DropdownMenuItem<
-                                                                String>(
-                                                          value: rack,
-                                                          child: Text(rack),
-                                                        ),
-                                                      )
-                                                      .toList(),
                                                   onChanged: _isSubmitting
                                                       ? null
                                                       : (rack) => setState(

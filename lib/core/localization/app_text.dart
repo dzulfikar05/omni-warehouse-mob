@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter/widgets.dart';
 
 const Map<String, String> _englishTextExtended = {
+  "Antrean Sinkronisasi": "Sync Queue",
   "Akses Cepat": "Quick Access",
   "Bahasa Antarmuka": "Interface Language",
   "Bahasa Indonesia": "Bahasa Indonesia",
@@ -13,6 +14,16 @@ const Map<String, String> _englishTextExtended = {
   "Kirim antrean saat internet tersedia":
       "Send queued transactions when internet is available",
   "PENGATURAN AKUN & SISTEM": "ACCOUNT & SYSTEM SETTINGS",
+  "Status Sinkronisasi": "Sync Status",
+  "Data lokal menunggu dikirim ke server • Ketuk detail":
+      "Local data is waiting to be sent • Tap for details",
+  "Belum ada data tertunda • Ketuk untuk membuka antrean":
+      "No pending data • Tap to open the queue",
+  "Semua data lokal sudah tersinkron • Ketuk antrean":
+      "All local data is synced • Tap to view the queue",
+  "Cari...": "Search...",
+  "Tidak ada hasil": "No results",
+  "Pilih data": "Select an option",
   "Edit Informasi Profil & Kontak": "Edit Profile & Contact Information",
   "Keluar dari Akun (Logout)": "Log Out",
   "Masukkan Workspace ID untuk menghubungkan gudang Anda":
@@ -130,7 +141,6 @@ const Map<String, String> _englishTextExtended = {
   "Lokasi Asal (Dari):": "Source Location (From):",
   "Lokasi Tujuan (Ke):": "Destination Location (To):",
   "Lokasi Rak Tujuan Putaway": "Putaway Destination Rack",
-  "LOKASI RAK PENGAMBILAN": "PICKING RACK LOCATION",
   "LOKASI TOKO / GUDANG": "STORE / WAREHOUSE LOCATION",
   "JUDUL AUDIT / SESI": "AUDIT / SESSION TITLE",
   "JUMLAH FISIK DI RAK": "PHYSICAL RACK QUANTITY",
@@ -353,7 +363,6 @@ const Map<String, String> _englishText = {
   "Kode sesi opname tidak valid.": "Invalid stock count session code.",
   "Konfirmasi Keluar": "Confirm Logout",
   "Konfirmasi Penerimaan Cabang": "Confirm Branch Receipt",
-  "LOKASI RAK PENGAMBILAN": "PICKING RACK LOCATION",
   "LOKASI TOKO / GUDANG": "STORE / WAREHOUSE LOCATION",
   "Lanjut Hitung": "Continue Counting",
   "Lihat Payload JSON": "View JSON Payload",

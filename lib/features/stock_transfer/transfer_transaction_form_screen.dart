@@ -9,8 +9,8 @@ import '../../core/auth/auth_provider.dart';
 import '../../core/offline/offline_db.dart';
 import '../../core/offline/offline_identity.dart';
 import '../../core/theme/app_colors.dart';
-import '../../shared/utils/connectivity_checker.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import '../../shared/widgets/searchable_dropdown_form_field.dart';
 import 'transfer_transaction_model.dart';
 import 'transfer_transaction_repository.dart';
 
@@ -199,24 +199,15 @@ class _TransferTransactionFormScreenState
               localRow['status'] == 'error' ||
               localRow['status'] == 'syncing');
       final syncError = localRow?['error_message']?.toString();
-      final showOfflineWarning = !ref.read(connectivityStatusProvider);
       OmniSnackbar.show(
         context,
-        message: localRow?['status'] == 'error'
-            ? showOfflineWarning
-                  ? 'Mutasi disimpan di perangkat karena tidak ada jaringan: '
-                  '${syncError ?? 'silakan coba lagi.'}'
-                  : 'Gagal mengirim mutasi: ${syncError ?? 'silakan coba lagi.'}'
-            : isWaitingForSync
-            ? showOfflineWarning
-                  ? 'Tidak ada jaringan. Mutasi disimpan di perangkat dan akan dikirim saat jaringan tersedia.'
-                  : 'Mutasi masih tersimpan di perangkat.'
+        message: isWaitingForSync
+            ? 'Data tersimpan pada perangkat lokal. Mutasi akan disinkronkan saat jaringan tersedia.'
+                  '${localRow['status'] == 'error' && syncError != null ? ' Sinkronisasi tertunda: $syncError' : ''}'
             : _isEditing
             ? 'Draft mutasi berhasil diperbarui.'
             : 'Transaksi mutasi stok berhasil dibuat.',
-        icon: localRow?['status'] == 'error'
-            ? Icons.error_outline_rounded
-            : isWaitingForSync
+        icon: isWaitingForSync
             ? Icons.cloud_upload_outlined
             : Icons.check_circle_rounded,
       );
@@ -582,25 +573,15 @@ class _TransferTransactionFormScreenState
   }
 
   Widget _buildSkuDropdown(_TransferFormRow row, List<TransferSku> skus) {
-    return DropdownButtonFormField<int>(
+    final skuLabels = {for (final sku in skus) sku.id: sku.label};
+    return SearchableDropdownFormField<int>(
       initialValue: row.skuId,
-      isExpanded: true,
       decoration: _inputDecoration(
         'Pilih SKU / produk',
         Icons.inventory_2_outlined,
       ),
-      items: skus
-          .map(
-            (sku) => DropdownMenuItem<int>(
-              value: sku.id,
-              child: Text(
-                sku.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          )
-          .toList(),
+      options: skuLabels.keys.toList(),
+      labelBuilder: (skuId) => skuLabels[skuId] ?? '',
       onChanged: skus.isEmpty
           ? null
           : (value) => setState(() => row.skuId = value),
@@ -617,30 +598,23 @@ class _TransferTransactionFormScreenState
     final selectedLocation = locations
         .where((location) => location.id == value)
         .firstOrNull;
+    final locationLabels = {
+      for (final location in locations)
+        location.id: location.warehouseName == null
+            ? location.name
+            : '${location.name} · ${location.warehouseName}',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<int>(
+        SearchableDropdownFormField<int>(
           initialValue: value,
-          isExpanded: true,
           decoration: _inputDecoration(
             isOrigin ? 'Rak asal (Origin)' : 'Rak tujuan (Destination)',
             isOrigin ? Icons.output_rounded : Icons.input_rounded,
           ),
-          items: locations
-              .map(
-                (location) => DropdownMenuItem<int>(
-                  value: location.id,
-                  child: Text(
-                    location.warehouseName == null
-                        ? location.name
-                        : '${location.name} · ${location.warehouseName}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(),
+          options: locationLabels.keys.toList(),
+          labelBuilder: (locationId) => locationLabels[locationId] ?? '',
           onChanged: locations.isEmpty
               ? null
               : (value) => setState(() {

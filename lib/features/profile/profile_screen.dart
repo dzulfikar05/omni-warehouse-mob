@@ -15,6 +15,7 @@ import '../stock_opname/stock_opname_repository.dart';
 import '../../shared/utils/connectivity_checker.dart';
 import '../../shared/widgets/omni_app_bar.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import '../../shared/widgets/searchable_dropdown_form_field.dart';
 import '../../shared/widgets/omni_status_badge.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -385,19 +386,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             iconColor: AppColors.textSecondary,
             iconBg: const Color(0xFFF1F5F9),
             title: 'Bahasa Antarmuka',
-            trailing: DropdownButton<String>(
-              value: languageCode,
-              underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(
-                  value: 'id',
-                  child: Text('Bahasa Indonesia'),
+            trailing: SizedBox(
+              width: 170,
+              child: SearchableDropdownFormField<String>(
+                initialValue: languageCode,
+                options: const ['id', 'en'],
+                labelBuilder: (value) =>
+                    value == 'id' ? 'Bahasa Indonesia' : 'English',
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
                 ),
-                DropdownMenuItem(value: 'en', child: Text('English')),
-              ],
-              onChanged: (value) {
-                if (value != null) _setLanguage(value);
-              },
+                onChanged: (value) {
+                  if (value != null) _setLanguage(value);
+                },
+              ),
             ),
           ),
           const Divider(height: 14, color: Color(0xFFF1F5F9)),

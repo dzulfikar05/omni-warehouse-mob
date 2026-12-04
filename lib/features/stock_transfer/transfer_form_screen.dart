@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import '../../shared/widgets/searchable_dropdown_form_field.dart';
 import 'transfer_model.dart';
 import 'transfer_repository.dart';
 
@@ -383,9 +384,8 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<Map<String, dynamic>>(
+          SearchableDropdownFormField<Map<String, dynamic>>(
             initialValue: _selectedProduct,
-            isExpanded: true,
             decoration: InputDecoration(
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
@@ -402,38 +402,11 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
                 borderSide: const BorderSide(color: AppColors.border),
               ),
             ),
-            selectedItemBuilder: (context) {
-              return _catalogProducts.map((p) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${p['sku']} - ${p['name']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                );
-              }).toList();
-            },
-            items: _catalogProducts.map((p) {
-              return DropdownMenuItem<Map<String, dynamic>>(
-                value: p,
-                child: Text(
-                  '${p['sku']} • ${p['name']} (${p['stock']} ${p['unit']})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              );
-            }).toList(),
+            options: _catalogProducts,
+            labelBuilder: (product) =>
+                '${product['sku']} • ${product['name']} (${product['stock']} ${product['unit']})',
+            selectedLabelBuilder: (product) =>
+                '${product['sku']} - ${product['name']}',
             onChanged: (val) {
               if (val != null) {
                 setState(() {
@@ -491,9 +464,8 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
           ),
           const SizedBox(height: 6),
           if (_selectedType == TransferType.interWarehouse)
-            DropdownButtonFormField<String>(
+            SearchableDropdownFormField<String>(
               initialValue: _selectedFromWarehouse,
-              isExpanded: true,
               decoration: InputDecoration(
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
@@ -510,14 +482,8 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
                   borderSide: const BorderSide(color: AppColors.border),
                 ),
               ),
-              items: _warehouseList
-                  .map(
-                    (w) => DropdownMenuItem(
-                      value: w,
-                      child: Text(w, style: const TextStyle(fontSize: 12)),
-                    ),
-                  )
-                  .toList(),
+              options: _warehouseList,
+              labelBuilder: (warehouse) => warehouse,
               onChanged: (val) {
                 if (val != null) setState(() => _selectedFromWarehouse = val);
               },
@@ -578,9 +544,8 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
           ),
           const SizedBox(height: 6),
           if (_selectedType == TransferType.interWarehouse)
-            DropdownButtonFormField<String>(
+            SearchableDropdownFormField<String>(
               initialValue: _selectedToWarehouse,
-              isExpanded: true,
               decoration: InputDecoration(
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
@@ -597,14 +562,8 @@ class _TransferFormScreenState extends ConsumerState<TransferFormScreen> {
                   borderSide: const BorderSide(color: AppColors.border),
                 ),
               ),
-              items: _warehouseList
-                  .map(
-                    (w) => DropdownMenuItem(
-                      value: w,
-                      child: Text(w, style: const TextStyle(fontSize: 12)),
-                    ),
-                  )
-                  .toList(),
+              options: _warehouseList,
+              labelBuilder: (warehouse) => warehouse,
               onChanged: (val) {
                 if (val != null) setState(() => _selectedToWarehouse = val);
               },

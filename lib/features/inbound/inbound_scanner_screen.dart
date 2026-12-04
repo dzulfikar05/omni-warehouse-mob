@@ -7,8 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../shared/utils/connectivity_checker.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import '../../shared/widgets/searchable_dropdown_form_field.dart';
 import 'inbound_model.dart';
 import 'inbound_repository.dart';
 import 'widgets/inbound_barcode_scanner.dart';
@@ -444,23 +444,18 @@ class _InboundScannerScreenState extends ConsumerState<InboundScannerScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
+                      SearchableDropdownFormField<String>(
                         initialValue: _availableRacks.contains(currentRack)
                             ? currentRack
                             : null,
-                        isExpanded: true,
-                        hint: const Text('Pilih lokasi rak tujuan'),
-                        items: _availableRacks
-                            .map((rack) => DropdownMenuItem(
-                                  value: rack,
-                                  child: Text(rack),
-                                ))
-                            .toList(),
+                        options: _availableRacks,
+                        labelBuilder: (rack) => rack,
                         onChanged: canEdit
                             ? (rack) =>
                                 setSheetState(() => currentRack = rack)
                             : null,
                         decoration: InputDecoration(
+                          hintText: 'Pilih lokasi rak tujuan',
                           prefixIcon: const Icon(Icons.grid_view_rounded,
                               size: 18, color: AppColors.textSecondary),
                           border: OutlineInputBorder(
@@ -657,18 +652,13 @@ class _InboundScannerScreenState extends ConsumerState<InboundScannerScreen> {
           .read(inboundRepositoryProvider.notifier)
           .commitManifestApi(manifest.code, snapshot: _detail);
       if (!mounted) return;
-      final isOnline = ref.read(connectivityStatusProvider);
       OmniSnackbar.show(
         context,
         message: committed
             ? 'Stok fisik berhasil di-commit ke rak gudang.'
-            : isOnline
-            ? 'Commit belum berhasil. Coba lagi.'
-            : 'Tidak ada jaringan. Commit tersimpan di perangkat dan akan dikirim saat jaringan tersedia.',
+            : 'Data tersimpan pada perangkat lokal. Commit akan disinkronkan saat jaringan tersedia.',
         icon: committed
             ? Icons.check_circle_rounded
-            : isOnline
-            ? Icons.error_outline_rounded
             : Icons.cloud_upload_outlined,
       );
       context.go('/inbound');

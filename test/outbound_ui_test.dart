@@ -7,6 +7,7 @@ import 'package:omni_warehouse_mob/features/outbound/outbound_list_screen.dart';
 import 'package:omni_warehouse_mob/features/outbound/outbound_model.dart';
 import 'package:omni_warehouse_mob/features/outbound/outbound_repository.dart';
 import 'package:omni_warehouse_mob/features/outbound/outbound_scanner_screen.dart';
+import 'package:omni_warehouse_mob/shared/widgets/searchable_dropdown_form_field.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -64,16 +65,23 @@ void main() {
 
     await tester.tap(find.text('SKU-34').last);
     await tester.pumpAndSettle();
-
     expect(tester.takeException(), isNull);
     expect(find.text('Pilih Gudang'), findsOneWidget);
     expect(find.text('Pilih Rak Sumber'), findsNothing);
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    expect(find.text('LOKASI RAK PENGAMBILAN'), findsNothing);
+    await tester.tap(find.byType(SearchableDropdownFormField<int>));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsWidgets);
+    await tester.enterText(find.byType(TextField).last, 'utama');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gudang Utama').last);
     await tester.pumpAndSettle();
     expect(find.text('Pilih Rak Sumber'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<OutboundLocation>));
+    await tester.tap(
+      find.byType(SearchableDropdownFormField<OutboundLocation>),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'rack-b2');
     await tester.pumpAndSettle();
     expect(find.text('RACK-B2-01 · 9 unit'), findsOneWidget);
   });

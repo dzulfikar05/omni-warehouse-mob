@@ -13,6 +13,7 @@ import '../../core/offline/sync_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/omni_app_bar.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import 'sync_queue_status.dart';
 import '../inbound/inbound_repository.dart';
 import '../outbound/outbound_repository.dart';
 import '../stock_opname/stock_opname_repository.dart';
@@ -122,13 +123,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               title: 'Inbound',
               subtitle:
                   '${metadataMap['supplier_name'] ?? 'Supplier'} • $totalUnits unit',
-              statusLabel: status == 'error'
-                  ? 'Gagal: ${error ?? 'perlu diperiksa'}'
-                  : 'Menunggu sync',
-              statusColor: status == 'error'
+              statusLabel: syncQueueStatusLabel(status, error),
+              statusColor: isPermanentSyncFailure(status, error)
                   ? AppColors.danger
                   : const Color(0xFF131B2E),
-              statusBg: status == 'error'
+              statusBg: isPermanentSyncFailure(status, error)
                   ? AppColors.dangerLight
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
@@ -158,13 +157,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               title: 'Outbound',
               subtitle:
                   '${metadataMap['customer_name'] ?? 'Customer'} • $totalUnits unit',
-              statusLabel: status == 'error'
-                  ? 'Gagal: ${error ?? 'perlu diperiksa'}'
-                  : 'Menunggu sync',
-              statusColor: status == 'error'
+              statusLabel: syncQueueStatusLabel(status, error),
+              statusColor: isPermanentSyncFailure(status, error)
                   ? AppColors.danger
                   : const Color(0xFF131B2E),
-              statusBg: status == 'error'
+              statusBg: isPermanentSyncFailure(status, error)
                   ? AppColors.dangerLight
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
@@ -195,13 +192,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               title: 'Stock Transfer',
               subtitle:
                   '${items.length} SKU • $totalUnits unit • ${metadataMap['operator_name'] ?? 'Operator'}',
-              statusLabel: status == 'error'
-                  ? 'Gagal: ${error ?? 'perlu diperiksa'}'
-                  : 'Menunggu sync',
-              statusColor: status == 'error'
+              statusLabel: syncQueueStatusLabel(status, error),
+              statusColor: isPermanentSyncFailure(status, error)
                   ? AppColors.danger
                   : const Color(0xFF131B2E),
-              statusBg: status == 'error'
+              statusBg: isPermanentSyncFailure(status, error)
                   ? AppColors.dangerLight
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
@@ -234,13 +229,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               id: id,
               title: 'Stock Opname $sessionCode',
               subtitle: '${items.length} item • $totalQty unit',
-              statusLabel: status == 'error'
-                  ? 'Gagal: ${error ?? 'perlu diperiksa'}'
-                  : 'Menunggu sync',
-              statusColor: status == 'error'
+              statusLabel: syncQueueStatusLabel(status, error),
+              statusColor: isPermanentSyncFailure(status, error)
                   ? AppColors.danger
                   : const Color(0xFF131B2E),
-              statusBg: status == 'error'
+              statusBg: isPermanentSyncFailure(status, error)
                   ? AppColors.dangerLight
                   : const Color(0xFFDAE2FD),
               time: '${createdAt.toLocal().hour.toString().padLeft(2, '0')}:'
@@ -652,16 +645,16 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: AppColors.primaryBorder),
                     ),
-                    child: const Text(
-                      'ISAR OFFLINE',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontFamily: 'RobotoMono',
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
+                    // child: const Text(
+                    //   'ISAR OFFLINE',
+                    //   style: TextStyle(
+                    //     fontSize: 10,
+                    //     fontFamily: 'RobotoMono',
+                    //     fontWeight: FontWeight.w700,
+                    //     color: AppColors.primary,
+                    //     letterSpacing: 0.5,
+                    //   ),
+                    // ),
                   ),
                 ],
               ),
@@ -827,15 +820,15 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Auto-Retry (60s)',
-                      style: TextStyle(
-                        color: Color(0xFFEEEFFF),
-                        fontSize: 11,
-                        fontFamily: 'RobotoMono',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    // const Text(
+                    //   'Auto-Retry (60s)',
+                    //   style: TextStyle(
+                    //     color: Color(0xFFEEEFFF),
+                    //     fontSize: 11,
+                    //     fontFamily: 'RobotoMono',
+                    //     fontWeight: FontWeight.w600,
+                    //   ),
+                    // ),
                   ],
                 ),
                 const SizedBox(height: 14),

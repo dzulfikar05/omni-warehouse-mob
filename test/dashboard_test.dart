@@ -63,7 +63,7 @@ void main() {
     expect(summary.toJson(), isNot(contains('shift_name')));
   });
 
-  testWidgets('dashboard shows overview and routes quick action to inbound', (
+  testWidgets('dashboard shows sync overview and routes quick action to inbound', (
     tester,
   ) async {
     final router = GoRouter(
@@ -165,9 +165,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
 
-    expect(find.text('Buka Kamera Scanner'), findsOneWidget);
+    expect(find.text('Status Sinkronisasi'), findsOneWidget);
+    expect(find.text('Pindai Barcode Transaksi'), findsNothing);
     expect(find.text('INBOUND AKTIF'), findsOneWidget);
-    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsWidgets);
+    await tester.tap(find.text('Buka').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Sync destination'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
     expect(find.text('Tugas Lapangan Hari Ini'), findsOneWidget);

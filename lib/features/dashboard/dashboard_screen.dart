@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,7 +18,6 @@ import 'dashboard_repository.dart';
 import '../inbound/inbound_repository.dart';
 import '../outbound/outbound_repository.dart';
 import '../stock_opname/stock_opname_repository.dart';
-import 'widgets/dashboard_hero_scan_card.dart';
 import 'widgets/dashboard_kpi_grid.dart';
 import 'widgets/dashboard_sync_banner.dart';
 import 'widgets/dashboard_task_section.dart';
@@ -31,7 +31,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool _isSyncing = false;
-  bool _hasSynced = false;
   int? _localOfflineQueueCount;
 
   int get _offlineQueueCount => _localOfflineQueueCount ?? 0;
@@ -41,6 +40,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshQueueCount());
+  }
+
+  Future<void> _refreshDashboard() async {
+    await Future.wait([
+      ref.read(dashboardNotifierProvider.notifier).refresh(),
+      _refreshQueueCount(),
+    ]);
   }
 
   Future<void> _refreshQueueCount() async {
@@ -116,7 +122,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       }
       await _refreshQueueCount();
       if (!mounted) return;
-      setState(() => _hasSynced = result.failureCount == 0);
       OmniSnackbar.show(
         context,
         message: result.failureCount == 0
@@ -149,7 +154,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       backgroundColor: AppColors.background,
       appBar: const OmniAppBar(),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(dashboardNotifierProvider.notifier).refresh(),
+        onRefresh: _refreshDashboard,
         color: AppColors.primary,
         backgroundColor: Colors.white,
         child: Center(
@@ -164,19 +169,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     !dashboardState.isLoading)
                   _buildErrorBanner(dashboardState.errorMessage!),
 
-                // 2. Mesin Offline & Sync Hub (Fitur Unggulan WMS)
-                if (isOffline && _offlineQueueCount > 0) ...[
-                  DashboardSyncBanner(
-                    pendingSyncCount: _offlineQueueCount,
-                    isSyncing: _isSyncing,
-                    hasSynced: _hasSynced,
-                    onSync: _handleSync,
-                  ),
-                  const Gap(14),
-                ],
-
-                // 3. Hero Card Barcode Scanner
-                const DashboardHeroScanCard(),
+                // Sync overview and queue access replace the scanner promo.
+                DashboardSyncBanner(
+                  pendingSyncCount: _offlineQueueCount,
+                  isSyncing: _isSyncing,
+                  isOffline: isOffline,
+                  onSync: _handleSync,
+                ),
                 const Gap(14),
 
                 // 4. Industrial Mini KPI Chips (2x2 Grid)

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
@@ -26,10 +27,19 @@ class OutboundMasterOptions {
 }
 
 class OutboundListResult {
-  const OutboundListResult({required this.manifests, required this.stats});
+  const OutboundListResult({
+    required this.manifests,
+    required this.stats,
+    this.currentPage = 1,
+    this.lastPage = 1,
+    this.detailsCached = true,
+  });
 
   final List<OutboundOrder> manifests;
   final OutboundStats stats;
+  final int currentPage;
+  final int lastPage;
+  final bool detailsCached;
 }
 
 abstract class OutboundRepository {
@@ -172,7 +182,12 @@ class ApiOutboundRepository implements OutboundRepository {
         ApiEndpoints.outboundList(slug),
         queryParameters: filters,
       );
-      final result = _parseManifestList(response.data);
+      final requestedPage =
+          int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+      final result = _parseManifestList(
+        response.data,
+        fallbackPage: requestedPage,
+      );
       if (ownerKey != null) {
         await OfflineDb.cacheListSnapshot(
           tenantSlug: slug,
@@ -181,25 +196,113 @@ class ApiOutboundRepository implements OutboundRepository {
           filters: filters,
           payload: response.data,
         );
+        final detailsCached = await _prefetchManifestDetails(
+          slug,
+          result.manifests,
+        );
+        return OutboundListResult(
+          manifests: result.manifests,
+          stats: result.stats,
+          currentPage: result.currentPage,
+          lastPage: result.lastPage,
+          detailsCached: detailsCached,
+        );
       }
       return result;
     } on DioException catch (error) {
       final failure =
           _mapFailure(error, 'Gagal memuat daftar manifes outbound.');
       if (failure is NetworkException && ownerKey != null) {
-        final cached = await OfflineDb.getCachedListSnapshot(
-          tenantSlug: slug,
-          ownerKey: ownerKey!,
-          feature: 'outbound',
+        final cachedResult = await _getCachedManifestHistory(
+          slug,
           filters: filters,
         );
-        if (cached != null) return _parseManifestList(cached);
+        if (cachedResult != null) return cachedResult;
       }
       throw failure;
     }
   }
 
-  OutboundListResult _parseManifestList(dynamic responseData) {
+  Future<OutboundListResult?> _getCachedManifestHistory(
+    String slug, {
+    required Map<String, dynamic> filters,
+  }) async {
+    final firstPage = int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+    final firstSnapshot = await OfflineDb.getCachedListSnapshot(
+      tenantSlug: slug,
+      ownerKey: ownerKey!,
+      feature: 'outbound',
+      filters: filters,
+    );
+    if (firstSnapshot == null) return null;
+
+    final firstResult = _parseManifestList(
+      firstSnapshot,
+      fallbackPage: firstPage,
+    );
+    if (filters.isNotEmpty || firstPage != 1 || firstResult.lastPage <= 1) {
+      return firstResult;
+    }
+
+    final manifests = [...firstResult.manifests];
+    final seenCodes = manifests
+        .map((manifest) => manifest.code)
+        .where((code) => code.isNotEmpty)
+        .toSet();
+    for (var page = 2; page <= firstResult.lastPage; page++) {
+      final snapshot = await OfflineDb.getCachedListSnapshot(
+        tenantSlug: slug,
+        ownerKey: ownerKey!,
+        feature: 'outbound',
+        filters: {'page': page},
+      );
+      if (snapshot == null) break;
+      final result = _parseManifestList(snapshot, fallbackPage: page);
+      if (result.currentPage != page) break;
+      manifests.addAll(
+        result.manifests.where(
+          (manifest) => manifest.code.isEmpty || seenCodes.add(manifest.code),
+        ),
+      );
+    }
+    return OutboundListResult(
+      manifests: manifests,
+      stats: firstResult.stats,
+      currentPage: 1,
+      lastPage: firstResult.lastPage,
+    );
+  }
+
+  Future<bool> _prefetchManifestDetails(
+    String slug,
+    List<OutboundOrder> manifests,
+  ) async {
+    var allDetailsCached = true;
+    for (var start = 0; start < manifests.length; start += 4) {
+      final end = start + 4 < manifests.length ? start + 4 : manifests.length;
+      await Future.wait(
+        manifests.sublist(start, end).map((manifest) async {
+          if (manifest.code.isEmpty || manifest.code.startsWith('LOCAL-')) {
+            return;
+          }
+          try {
+            await getManifestDetail(slug, manifest.code);
+          } on AppException catch (error) {
+            debugPrint(
+              'Gagal menyimpan cache detail outbound ${manifest.code}: $error',
+            );
+            allDetailsCached = false;
+          }
+        }),
+      );
+    }
+    return allDetailsCached;
+  }
+
+  OutboundListResult _parseManifestList(
+    dynamic responseData, {
+    int fallbackPage = 1,
+  }) {
     final envelope = _asMap(
       responseData,
       'Format daftar outbound tidak valid.',
@@ -207,6 +310,9 @@ class ApiOutboundRepository implements OutboundRepository {
     _requireSuccess(envelope, 'Gagal memuat daftar manifes outbound.');
     final data = envelope['data'];
     final manifestContainer = data is Map ? data['manifests'] : data;
+    final pageData = manifestContainer is Map
+        ? Map<String, dynamic>.from(manifestContainer)
+        : const <String, dynamic>{};
     final manifests = _asList(manifestContainer, field: 'manifes outbound')
         .whereType<Map>()
         .map(
@@ -221,6 +327,18 @@ class ApiOutboundRepository implements OutboundRepository {
     return OutboundListResult(
       manifests: manifests,
       stats: OutboundStats.fromJson(summary, manifests: manifests),
+      currentPage: int.tryParse(
+            pageData['current_page']?.toString() ??
+                (data is Map ? data['current_page']?.toString() : null) ??
+                '',
+          ) ??
+          fallbackPage,
+      lastPage: int.tryParse(
+            pageData['last_page']?.toString() ??
+                (data is Map ? data['last_page']?.toString() : null) ??
+                '',
+          ) ??
+          fallbackPage,
     );
   }
 
@@ -231,44 +349,70 @@ class ApiOutboundRepository implements OutboundRepository {
   ) async {
     try {
       final response = await _dio.get(ApiEndpoints.outboundDetail(slug, code));
-      final envelope = _asMap(
-        response.data,
-        'Format detail outbound tidak valid.',
-      );
-      _requireSuccess(envelope, 'Gagal memuat detail manifes outbound.');
-      final data = _asMap(
-        envelope['data'],
-        'Detail manifes outbound tidak tersedia.',
-      );
-      final manifestJson = _asMap(
-        data['manifest'],
-        'Data manifes outbound tidak valid.',
-      );
-      final rawItems = data['items'];
-      final items = _asList(rawItems, field: 'item outbound')
-          .whereType<Map>()
-          .map((item) => OutboundItem.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
-      final locations = _asList(
-        data['locations'] ?? data['available_locations'],
-        field: 'lokasi outbound',
-      )
-          .whereType<Map>()
-          .map(
-            (item) =>
-                OutboundLocation.fromJson(Map<String, dynamic>.from(item)),
-          )
-          .where((location) => location.rackCode.isNotEmpty)
-          .toList();
-      manifestJson['items'] = rawItems;
-      return OutboundManifestDetail(
-        manifest: OutboundOrder.fromJson(manifestJson),
-        items: items,
-        locations: locations,
-      );
+      final detail = _parseManifestDetail(response.data);
+      if (ownerKey != null) {
+        await OfflineDb.cacheListSnapshot(
+          tenantSlug: slug,
+          ownerKey: ownerKey!,
+          feature: 'outbound_detail',
+          filters: {'manifest_code': code},
+          payload: response.data,
+        );
+      }
+      return detail;
     } on DioException catch (error) {
-      throw _mapFailure(error, 'Gagal memuat detail manifes outbound.');
+      final failure = _mapFailure(
+        error,
+        'Gagal memuat detail manifes outbound.',
+      );
+      if (failure is NetworkException && ownerKey != null) {
+        final cached = await OfflineDb.getCachedListSnapshot(
+          tenantSlug: slug,
+          ownerKey: ownerKey!,
+          feature: 'outbound_detail',
+          filters: {'manifest_code': code},
+        );
+        if (cached != null) return _parseManifestDetail(cached);
+      }
+      throw failure;
     }
+  }
+
+  OutboundManifestDetail _parseManifestDetail(dynamic responseData) {
+    final envelope = _asMap(
+      responseData,
+      'Format detail outbound tidak valid.',
+    );
+    _requireSuccess(envelope, 'Gagal memuat detail manifes outbound.');
+    final data = _asMap(
+      envelope['data'],
+      'Detail manifes outbound tidak tersedia.',
+    );
+    final manifestJson = _asMap(
+      data['manifest'],
+      'Data manifes outbound tidak valid.',
+    );
+    final rawItems = data['items'];
+    final items = _asList(rawItems, field: 'item outbound')
+        .whereType<Map>()
+        .map((item) => OutboundItem.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final locations = _asList(
+      data['locations'] ?? data['available_locations'],
+      field: 'lokasi outbound',
+    )
+        .whereType<Map>()
+        .map(
+          (item) => OutboundLocation.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .where((location) => location.rackCode.isNotEmpty)
+        .toList();
+    manifestJson['items'] = rawItems;
+    return OutboundManifestDetail(
+      manifest: OutboundOrder.fromJson(manifestJson),
+      items: items,
+      locations: locations,
+    );
   }
 
   @override
@@ -486,7 +630,6 @@ class OutboundNotifier extends StateNotifier<List<OutboundOrder>> {
         ),
       ];
     } on NetworkException {
-      if (localOrders.isEmpty) rethrow;
       stats = OutboundStats.fromManifests(localOrders);
       state = localOrders;
     }

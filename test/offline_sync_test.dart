@@ -229,8 +229,13 @@ void main() {
     },
   );
 
-  test('automatic sync setting defaults to manual and persists', () async {
-    expect(await OfflineDb.isAutomaticSyncEnabled(), isFalse);
+  test('automatic sync defaults to enabled and persists', () async {
+    await OfflineDb.database.delete(
+      'app_settings',
+      where: 'setting_key = ?',
+      whereArgs: ['automatic_sync_enabled'],
+    );
+    expect(await OfflineDb.isAutomaticSyncEnabled(), isTrue);
 
     await OfflineDb.setAutomaticSyncEnabled(true);
     expect(await OfflineDb.isAutomaticSyncEnabled(), isTrue);

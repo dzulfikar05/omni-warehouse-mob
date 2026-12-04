@@ -7,6 +7,7 @@ import 'package:omni_warehouse_mob/core/auth/auth_provider.dart';
 import 'package:omni_warehouse_mob/features/stock_transfer/transfer_transaction_form_screen.dart';
 import 'package:omni_warehouse_mob/features/stock_transfer/transfer_transaction_model.dart';
 import 'package:omni_warehouse_mob/features/stock_transfer/transfer_transaction_repository.dart';
+import 'package:omni_warehouse_mob/shared/widgets/searchable_dropdown_form_field.dart';
 
 void main() {
   testWidgets('shows selected SKU and rack stock details in the form', (
@@ -52,14 +53,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Pilih SKU / produk'));
+    await tester.tap(find.byType(SearchableDropdownFormField<int>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Produk Lima (SKU-5)'));
     await tester.pumpAndSettle();
     expect(find.text('Barcode: 001005'), findsOneWidget);
     expect(find.text('Total stok tersedia: 20 pcs'), findsOneWidget);
 
-    await tester.tap(find.text('Rak asal (Origin)'));
+    await tester.tap(find.byType(SearchableDropdownFormField<int>).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('RACK-A1 · Gudang Utama'));
     await tester.pumpAndSettle();

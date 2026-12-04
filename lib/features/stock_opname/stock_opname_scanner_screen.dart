@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -149,25 +150,17 @@ class _StockOpnameScannerScreenState
       final updatedSession = ref.read(stockOpnameRepositoryProvider).asData?.value;
       final syncError = updatedSession?.syncError;
       final waitingForSync = updatedSession?.isOfflinePending == true;
-      final isOnline = ref.read(connectivityStatusProvider);
       final itemCode = item.sku.isEmpty ? item.barcode : item.sku;
       OmniSnackbar.show(
         context,
-        message: waitingForSync && !isOnline
-            ? 'Tidak ada jaringan. $itemCode: $quantity ${item.unit} tersimpan di perangkat dan akan dikirim saat jaringan tersedia.'
-            : syncError != null
-            ? 'Gagal mengirim hitungan: $syncError'
-            : waitingForSync
-            ? 'Hitungan tersimpan di perangkat.'
+        message: waitingForSync
+            ? 'Data tersimpan pada perangkat lokal. $itemCode: $quantity ${item.unit} akan disinkronkan saat jaringan tersedia.'
+                  '${syncError == null ? '' : ' Sinkronisasi tertunda: $syncError'}'
             : '$itemCode: jumlah fisik $quantity ${item.unit} berhasil disimpan.',
-        icon: waitingForSync && !isOnline
+        icon: waitingForSync
             ? Icons.cloud_upload_outlined
-            : syncError != null
-            ? Icons.error_outline_rounded
             : Icons.check_circle_rounded,
-        iconColor: syncError != null
-            ? AppColors.danger
-            : AppColors.success,
+        iconColor: AppColors.success,
       );
     } catch (error) {
       if (mounted) {
@@ -214,15 +207,12 @@ class _StockOpnameScannerScreenState
           .read(stockOpnameRepositoryProvider)
           .asData
           ?.value;
-      final isOnline = ref.read(connectivityStatusProvider);
       OmniSnackbar.show(
         context,
-        message: updatedSession?.isReviewPending == true && !isOnline
-            ? 'Tidak ada jaringan. Submit review tersimpan di perangkat dan akan dikirim saat jaringan tersedia.'
-            : updatedSession?.isReviewPending == true
-            ? 'Submit review tersimpan di perangkat.'
+        message: updatedSession?.isReviewPending == true
+            ? 'Data tersimpan pada perangkat lokal. Submit review akan disinkronkan saat jaringan tersedia.'
             : 'Sesi opname berhasil dikirim untuk review supervisor.',
-        icon: updatedSession?.isReviewPending == true && !isOnline
+        icon: updatedSession?.isReviewPending == true
             ? Icons.cloud_upload_outlined
             : Icons.check_circle_rounded,
       );
@@ -368,8 +358,8 @@ class _StockOpnameScannerScreenState
         const SizedBox(height: 10),
         _OpnameSyncBanner(
           message: session.isReviewPending
-              ? 'Tidak ada jaringan. Hitungan dan submit review tersimpan di perangkat.'
-              : 'Tidak ada jaringan. Hitungan tersimpan di perangkat.',
+              ? 'Data tersimpan pada perangkat lokal. Hitungan dan submit review akan disinkronkan saat jaringan tersedia.'
+              : 'Data tersimpan pada perangkat lokal. Hitungan akan disinkronkan saat jaringan tersedia.',
           errorMessage: session.syncError,
         ),
       ],

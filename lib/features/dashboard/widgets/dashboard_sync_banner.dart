@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../../core/localization/app_text.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,18 +11,19 @@ class DashboardSyncBanner extends StatelessWidget {
     super.key,
     required this.pendingSyncCount,
     required this.isSyncing,
-    required this.hasSynced,
+    required this.isOffline,
     required this.onSync,
   });
 
   final int pendingSyncCount;
   final bool isSyncing;
-  final bool hasSynced;
+  final bool isOffline;
   final VoidCallback onSync;
 
   @override
   Widget build(BuildContext context) {
-    final hasPending = pendingSyncCount > 0 && !hasSynced;
+    final hasPending = pendingSyncCount > 0;
+    final canSync = hasPending && !isOffline && !isSyncing;
 
     final bgColor = hasPending ? AppColors.warningLight : AppColors.surface;
     final borderColor = hasPending ? AppColors.warningBorder : AppColors.border;
@@ -83,8 +85,8 @@ class DashboardSyncBanner extends StatelessWidget {
                         Flexible(
                           child: Text(
                             hasPending
-                                ? 'Antrean SQLite Offline'
-                                : 'Mesin Offline SQLite',
+                                ? 'Antrean Sinkronisasi'
+                                : 'Status Sinkronisasi',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -110,7 +112,13 @@ class DashboardSyncBanner extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            hasPending ? '$pendingSyncCount PENDING' : 'AKTIF',
+                            hasPending
+                                ? isOffline
+                                      ? 'OFFLINE'
+                                      : '$pendingSyncCount PENDING'
+                                : isOffline
+                                ? 'OFFLINE'
+                                : 'TERSINKRON',
                             style: TextStyle(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w800,
@@ -129,8 +137,10 @@ class DashboardSyncBanner extends StatelessWidget {
                         Expanded(
                           child: Text(
                             hasPending
-                                ? '$pendingSyncCount transaksi tertahan • Ketuk detail'
-                                : 'Database lokal sinkron • Ketuk antrean',
+                                ? 'Data lokal menunggu dikirim ke server • Ketuk detail'
+                                : isOffline
+                                ? 'Belum ada data tertunda • Ketuk untuk membuka antrean'
+                                : 'Semua data lokal sudah tersinkron • Ketuk antrean',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -154,15 +164,19 @@ class DashboardSyncBanner extends StatelessWidget {
           ),
           const Gap(8),
 
-          // 3. Compact 40px Touch-Target Sync Button
+          // Sync now when online; otherwise open the queue.
           InkWell(
-            onTap: isSyncing ? null : onSync,
+            onTap: isSyncing
+                ? null
+                : canSync
+                ? onSync
+                : () => context.push('/more/sync'),
             borderRadius: BorderRadius.circular(10),
             child: Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: hasPending ? AppColors.warning : AppColors.primary,
+                color: canSync ? AppColors.warning : AppColors.primary,
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
@@ -192,7 +206,11 @@ class DashboardSyncBanner extends StatelessWidget {
                     ),
                   const Gap(6),
                   Text(
-                    isSyncing ? 'Sync...' : 'Sync',
+                    isSyncing
+                        ? 'Sync...'
+                        : canSync
+                        ? 'Sync'
+                        : 'Buka',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,

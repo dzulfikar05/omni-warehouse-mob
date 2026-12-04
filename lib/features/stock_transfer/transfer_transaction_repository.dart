@@ -18,10 +18,48 @@ class TransferTransactionListResult {
   const TransferTransactionListResult({
     required this.transactions,
     required this.stats,
+    this.currentPage = 1,
+    this.lastPage = 1,
   });
 
   final List<TransferTransaction> transactions;
   final TransferTransactionStats stats;
+  final int currentPage;
+  final int lastPage;
+}
+
+List<TransferTransaction> _filterTransactions(
+  List<TransferTransaction> transactions,
+  Map<String, dynamic> filters,
+) {
+  final search = filters['search']?.toString().toLowerCase();
+  final status = filters['status']?.toString().toLowerCase();
+  final dateFrom = filters['date_from']?.toString();
+  final dateTo = filters['date_to']?.toString();
+  return transactions.where((transaction) {
+    if (status != null && transaction.status.toLowerCase() != status) {
+      return false;
+    }
+    if (dateFrom != null && transaction.createdAt.compareTo(dateFrom) < 0) {
+      return false;
+    }
+    if (dateTo != null &&
+        (transaction.createdAt.length < 10
+                    ? transaction.createdAt
+                    : transaction.createdAt.substring(0, 10))
+                .compareTo(dateTo) >
+            0) {
+      return false;
+    }
+    if (search == null || search.isEmpty) return true;
+    return transaction.code.toLowerCase().contains(search) ||
+        (transaction.notes?.toLowerCase().contains(search) ?? false) ||
+        transaction.items.any(
+          (item) =>
+              item.sku.toLowerCase().contains(search) ||
+              item.productName.toLowerCase().contains(search),
+        );
+  }).toList();
 }
 
 abstract class TransferTransactionRepository {
@@ -54,9 +92,8 @@ class ApiTransferTransactionRepository
   AppException _mapFailure(DioException error, String fallback) {
     if (error.error is ValidationException) {
       final validation = error.error as ValidationException;
-      final details = validation.errors.values
-          .expand((messages) => messages)
-          .join(' ');
+      final details =
+          validation.errors.values.expand((messages) => messages).join(' ');
       return ValidationException(
         details.isEmpty ? validation.message : '${validation.message} $details',
         errors: validation.errors,
@@ -78,9 +115,8 @@ class ApiTransferTransactionRepository
       if (rawErrors is Map) {
         rawErrors.forEach((key, value) {
           if (value is List) {
-            errors[key.toString()] = value
-                .map((item) => item.toString())
-                .toList();
+            errors[key.toString()] =
+                value.map((item) => item.toString()).toList();
           }
         });
       }
@@ -172,7 +208,12 @@ class ApiTransferTransactionRepository
         ApiEndpoints.transferList(slug),
         queryParameters: filters,
       );
-      final result = _parseTransactions(response.data);
+      final requestedPage =
+          int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+      final result = _parseTransactions(
+        response.data,
+        fallbackPage: requestedPage,
+      );
       if (ownerKey != null) {
         await OfflineDb.cacheListSnapshot(
           tenantSlug: slug,
@@ -186,19 +227,80 @@ class ApiTransferTransactionRepository
     } on DioException catch (error) {
       final failure = _mapFailure(error, 'Gagal memuat daftar mutasi stok.');
       if (failure is NetworkException && ownerKey != null) {
-        final cached = await OfflineDb.getCachedListSnapshot(
-          tenantSlug: slug,
-          ownerKey: ownerKey!,
-          feature: 'transfer',
+        final cached = await _getCachedTransactionHistory(
+          slug,
           filters: filters,
         );
-        if (cached != null) return _parseTransactions(cached);
+        if (cached != null) return cached;
       }
       throw failure;
     }
   }
 
-  TransferTransactionListResult _parseTransactions(dynamic responseData) {
+  Future<TransferTransactionListResult?> _getCachedTransactionHistory(
+    String slug, {
+    required Map<String, dynamic> filters,
+  }) async {
+    final requestedPage = int.tryParse(filters['page']?.toString() ?? '') ?? 1;
+    final exactSnapshot = await OfflineDb.getCachedListSnapshot(
+      tenantSlug: slug,
+      ownerKey: ownerKey!,
+      feature: 'transfer',
+      filters: filters,
+    );
+    if (exactSnapshot != null) {
+      return _parseTransactions(exactSnapshot, fallbackPage: requestedPage);
+    }
+
+    final hasNonPageFilters = filters.keys.any((key) => key != 'page');
+    if (requestedPage != 1 && !hasNonPageFilters) return null;
+    final firstSnapshot = await OfflineDb.getCachedListSnapshot(
+      tenantSlug: slug,
+      ownerKey: ownerKey!,
+      feature: 'transfer',
+      filters: const {},
+    );
+    if (firstSnapshot == null) return null;
+
+    final firstResult = _parseTransactions(firstSnapshot);
+    final transactions = [...firstResult.transactions];
+    final seenCodes = transactions
+        .map((transaction) => transaction.code)
+        .where((code) => code.isNotEmpty)
+        .toSet();
+    for (var page = 2; page <= firstResult.lastPage; page++) {
+      final snapshot = await OfflineDb.getCachedListSnapshot(
+        tenantSlug: slug,
+        ownerKey: ownerKey!,
+        feature: 'transfer',
+        filters: {'page': page},
+      );
+      if (snapshot == null) break;
+      final result = _parseTransactions(snapshot, fallbackPage: page);
+      if (result.currentPage != page) break;
+      transactions.addAll(
+        result.transactions.where(
+          (transaction) =>
+              transaction.code.isEmpty || seenCodes.add(transaction.code),
+        ),
+      );
+    }
+    final filtered = _filterTransactions(transactions, filters);
+    return TransferTransactionListResult(
+      transactions: filtered,
+      stats: TransferTransactionStats.fromJson(
+        const {},
+        transactions: filtered,
+      ),
+      currentPage: 1,
+      lastPage: firstResult.lastPage,
+    );
+  }
+
+  TransferTransactionListResult _parseTransactions(
+    dynamic responseData, {
+    int fallbackPage = 1,
+  }) {
     final envelope = _asMap(
       responseData,
       'Format daftar mutasi stok tidak valid.',
@@ -216,6 +318,9 @@ class ApiTransferTransactionRepository
             data['logs'] ??
             data['stock_transfers'] ??
             data['data'];
+    final pageData = rawTransactions is Map
+        ? Map<String, dynamic>.from(rawTransactions)
+        : data;
     final transactions = _asList(rawTransactions, 'transaksi mutasi stok')
         .whereType<Map>()
         .map(
@@ -233,6 +338,18 @@ class ApiTransferTransactionRepository
         summary,
         transactions: transactions,
       ),
+      currentPage: int.tryParse(
+            pageData['current_page']?.toString() ??
+                data['current_page']?.toString() ??
+                '',
+          ) ??
+          fallbackPage,
+      lastPage: int.tryParse(
+            pageData['last_page']?.toString() ??
+                data['last_page']?.toString() ??
+                '',
+          ) ??
+          fallbackPage,
     );
   }
 
@@ -356,7 +473,10 @@ class OfflineTransferTransactionRepository
   }) async {
     try {
       final result = await api.getTransactions(slug, filters: filters);
-      final local = _filterLocal(await _localTransactions(slug), filters);
+      final local = _filterTransactions(
+        await _localTransactions(slug),
+        filters,
+      );
       final serverCodes = result.transactions.map((item) => item.code).toSet();
       final transactions = [
         ...result.transactions,
@@ -368,10 +488,14 @@ class OfflineTransferTransactionRepository
           const {},
           transactions: transactions,
         ),
+        currentPage: result.currentPage,
+        lastPage: result.lastPage,
       );
     } on NetworkException {
-      final local = _filterLocal(await _localTransactions(slug), filters);
-      if (local.isEmpty) rethrow;
+      final local = _filterTransactions(
+        await _localTransactions(slug),
+        filters,
+      );
       return TransferTransactionListResult(
         transactions: local,
         stats: TransferTransactionStats.fromJson(const {}, transactions: local),
@@ -499,8 +623,7 @@ class OfflineTransferTransactionRepository
   }
 
   Future<void> _trySync(String slug, String localId) async {
-    if (authToken.isEmpty ||
-        !await ConnectivityChecker.instance.isOnline()) {
+    if (authToken.isEmpty || !await ConnectivityChecker.instance.isOnline()) {
       return;
     }
     await SyncManager.instance.syncTransferQueue(
@@ -537,8 +660,7 @@ class OfflineTransferTransactionRepository
     }
     final status = row['status'] as String;
     return TransferTransaction.fromJson({
-      'transfer_code':
-          row['server_transfer_code'] ??
+      'transfer_code': row['server_transfer_code'] ??
           metadata['local_id'] ??
           row['local_uuid'],
       'status': status == 'success'
@@ -552,40 +674,6 @@ class OfflineTransferTransactionRepository
           status == 'pending' || status == 'error' || status == 'syncing',
       'sync_error': row['error_message'],
     });
-  }
-
-  List<TransferTransaction> _filterLocal(
-    List<TransferTransaction> transactions,
-    Map<String, dynamic> filters,
-  ) {
-    final search = filters['search']?.toString().toLowerCase();
-    final status = filters['status']?.toString().toLowerCase();
-    final dateFrom = filters['date_from']?.toString();
-    final dateTo = filters['date_to']?.toString();
-    return transactions.where((transaction) {
-      if (status != null && transaction.status.toLowerCase() != status) {
-        return false;
-      }
-      if (dateFrom != null && transaction.createdAt.compareTo(dateFrom) < 0) {
-        return false;
-      }
-      if (dateTo != null &&
-          (transaction.createdAt.length < 10
-                      ? transaction.createdAt
-                      : transaction.createdAt.substring(0, 10))
-                  .compareTo(dateTo) >
-              0) {
-        return false;
-      }
-      if (search == null || search.isEmpty) return true;
-      return transaction.code.toLowerCase().contains(search) ||
-          (transaction.notes?.toLowerCase().contains(search) ?? false) ||
-          transaction.items.any(
-            (item) =>
-                item.sku.toLowerCase().contains(search) ||
-                item.productName.toLowerCase().contains(search),
-          );
-    }).toList();
   }
 
   Future<Map<String, dynamic>> _metadataForPayload(
@@ -708,33 +796,33 @@ class OfflineTransferTransactionRepository
   }
 
   Map<String, dynamic> _optionsToJson(TransferMasterOptions options) => {
-    'warehouses': options.warehouses
-        .map((item) => {'id': item.id, 'name': item.name})
-        .toList(),
-    'locations': options.locations
-        .map(
-          (item) => {
-            'id': item.id,
-            'rack_code': item.name,
-            'warehouse_id': item.warehouseId,
-            'warehouse_name': item.warehouseName,
-            'stock_quantity': item.stockQuantity,
-          },
-        )
-        .toList(),
-    'skus': options.skus
-        .map(
-          (item) => {
-            'id': item.id,
-            'sku': item.code,
-            'name': item.name,
-            'barcode': item.barcode,
-            'available_stock': item.availableStock,
-            'unit': item.unit,
-          },
-        )
-        .toList(),
-  };
+        'warehouses': options.warehouses
+            .map((item) => {'id': item.id, 'name': item.name})
+            .toList(),
+        'locations': options.locations
+            .map(
+              (item) => {
+                'id': item.id,
+                'rack_code': item.name,
+                'warehouse_id': item.warehouseId,
+                'warehouse_name': item.warehouseName,
+                'stock_quantity': item.stockQuantity,
+              },
+            )
+            .toList(),
+        'skus': options.skus
+            .map(
+              (item) => {
+                'id': item.id,
+                'sku': item.code,
+                'name': item.name,
+                'barcode': item.barcode,
+                'available_stock': item.availableStock,
+                'unit': item.unit,
+              },
+            )
+            .toList(),
+      };
 
   TransferMasterOptions _optionsFromJson(Map<String, dynamic> cached) =>
       TransferMasterOptions(
@@ -751,25 +839,25 @@ class OfflineTransferTransactionRepository
 
   List<Map<String, dynamic>> _asList(dynamic value) => value is List
       ? value
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList()
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList()
       : const [];
 }
 
 final transferTransactionRepositoryProvider =
     Provider<TransferTransactionRepository>((ref) {
-      final dio = ref.watch(dioProvider);
-      final auth = ref.watch(authProvider);
-      final token = auth.token ?? '';
-      return OfflineTransferTransactionRepository(
-        api: ApiTransferTransactionRepository(
-          dio,
-          ownerKey: offlineOwnerKey(userId: auth.userId, token: token),
-        ),
-        dio: dio,
-        ownerKey: offlineOwnerKey(userId: auth.userId, token: token),
-        authToken: token,
-        operatorName: auth.userName ?? '',
-      );
-    });
+  final dio = ref.watch(dioProvider);
+  final auth = ref.watch(authProvider);
+  final token = auth.token ?? '';
+  return OfflineTransferTransactionRepository(
+    api: ApiTransferTransactionRepository(
+      dio,
+      ownerKey: offlineOwnerKey(userId: auth.userId, token: token),
+    ),
+    dio: dio,
+    ownerKey: offlineOwnerKey(userId: auth.userId, token: token),
+    authToken: token,
+    operatorName: auth.userName ?? '',
+  );
+});

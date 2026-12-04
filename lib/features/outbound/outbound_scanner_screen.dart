@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../core/localization/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../shared/utils/connectivity_checker.dart';
 import '../../shared/widgets/omni_snackbar.dart';
+import '../../shared/widgets/searchable_dropdown_form_field.dart';
 import 'outbound_model.dart';
 import 'outbound_repository.dart';
 import 'widgets/outbound_barcode_scanner.dart';
@@ -302,20 +303,6 @@ class _OutboundScannerScreenState extends ConsumerState<OutboundScannerScreen> {
             final isComplete = ((int.tryParse(goodQtyCtrl.text.trim()) ?? 0) +
                     (int.tryParse(damagedQtyCtrl.text.trim()) ?? 0)) >=
                 item.orderQty;
-            final rackCode = order.isOfflinePending
-                ? (selectedLocalRack?.rackCode ??
-                    (item.fromRack.isNotEmpty
-                        ? item.fromRack
-                        : 'Belum dialokasikan'))
-                : (item.fromRack.isNotEmpty &&
-                        item.fromRack != 'Belum Dialokasi' &&
-                        item.fromRack != 'Belum dialokasikan'
-                    ? item.fromRack
-                    : (_rackById(item.sourceRackId)?.rackCode ??
-                        'Belum dialokasikan'));
-            final hasValidRack = rackCode != 'Belum dialokasikan' &&
-                rackCode != 'Belum Dialokasi' &&
-                rackCode.isNotEmpty;
 
             return Padding(
               padding: EdgeInsets.only(
@@ -476,24 +463,15 @@ class _OutboundScannerScreenState extends ConsumerState<OutboundScannerScreen> {
                           ),
                         )
                       else ...[
-                        DropdownButtonFormField<int>(
+                        SearchableDropdownFormField<int>(
                           initialValue: selectedWarehouseId,
-                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Pilih Gudang',
                             border: OutlineInputBorder(),
                           ),
-                          items: warehouseOptions.entries
-                              .map(
-                                (warehouse) => DropdownMenuItem(
-                                  value: warehouse.key,
-                                  child: Text(
-                                    warehouse.value,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
+                          options: warehouseOptions.keys.toList(),
+                          labelBuilder: (warehouseId) =>
+                              warehouseOptions[warehouseId] ?? '',
                           onChanged: canEdit
                               ? (warehouseId) => setSheetState(() {
                                   selectedWarehouseId = warehouseId;
@@ -539,24 +517,17 @@ class _OutboundScannerScreenState extends ConsumerState<OutboundScannerScreen> {
                                   ),
                                 );
                               }
-                              return DropdownButtonFormField<OutboundLocation>(
+                              return SearchableDropdownFormField<
+                                OutboundLocation
+                              >(
                                 initialValue: rackValue,
-                                isExpanded: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Pilih Rak Sumber',
                                   border: OutlineInputBorder(),
                                 ),
-                                items: rackOptions
-                                    .map(
-                                      (location) => DropdownMenuItem(
-                                        value: location,
-                                        child: Text(
-                                          '${location.rackCode} · ${location.stockBySku[item.skuId]} unit',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
+                                options: rackOptions,
+                                labelBuilder: (location) =>
+                                    '${location.rackCode} · ${location.stockBySku[item.skuId]} unit',
                                 onChanged: canEdit
                                     ? (location) => setSheetState(
                                         () => selectedLocalRack = location,
@@ -568,86 +539,6 @@ class _OutboundScannerScreenState extends ConsumerState<OutboundScannerScreen> {
                         const SizedBox(height: 12),
                       ],
 
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: hasValidRack
-                              ? AppColors.primaryLight.withValues(alpha: 0.4)
-                              : AppColors.warningLight.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: hasValidRack
-                                ? AppColors.primaryBorder
-                                : AppColors.warningBorder,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: hasValidRack
-                                    ? AppColors.primary
-                                    : AppColors.warning,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(
-                                Icons.shelves,
-                                size: 18,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'LOKASI RAK PENGAMBILAN',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                      color: hasValidRack
-                                          ? AppColors.primary
-                                          : AppColors.warning,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    rackCode,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      fontFamily: 'RobotoMono',
-                                      color: hasValidRack
-                                          ? AppColors.textPrimary
-                                          : AppColors.warning,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    hasValidRack
-                                        ? 'Ambil barang langsung dari rak ini sesuai alokasi sistem'
-                                        : 'Rak belum dialokasikan di sistem',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Damage / Condition Note
                       TextField(
                         controller: damageNoteCtrl,
                         enabled: canEdit,
@@ -833,18 +724,13 @@ class _OutboundScannerScreenState extends ConsumerState<OutboundScannerScreen> {
           .read(outboundRepositoryProvider.notifier)
           .commitOutboundApi(widget.code, snapshot: _detail);
       if (!mounted) return;
-      final isOnline = ref.read(connectivityStatusProvider);
       OmniSnackbar.show(
         context,
         message: committed
             ? 'Manifes ${order.code} berhasil di-commit.'
-            : isOnline
-            ? 'Commit belum berhasil. Coba lagi.'
-            : 'Tidak ada jaringan. Commit tersimpan di perangkat dan akan dikirim saat jaringan tersedia.',
+            : 'Data tersimpan pada perangkat lokal. Commit akan disinkronkan saat jaringan tersedia.',
         icon: committed
             ? Icons.check_circle_rounded
-            : isOnline
-            ? Icons.error_outline_rounded
             : Icons.cloud_upload_outlined,
       );
       context.go('/outbound');

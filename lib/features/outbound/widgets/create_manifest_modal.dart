@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../../core/localization/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/omni_snackbar.dart';
+import '../../../shared/widgets/searchable_dropdown_form_field.dart';
 import '../outbound_local_id.dart';
 import '../outbound_model.dart';
 import '../outbound_repository.dart';
@@ -186,7 +188,7 @@ class _CreateOutboundManifestModalState
       OmniSnackbar.show(
         context,
         message: savedOffline
-            ? 'Tidak ada jaringan. Manifes outbound disimpan di perangkat dan akan dikirim saat jaringan tersedia.'
+            ? 'Data tersimpan pada perangkat lokal. Manifes outbound akan disinkronkan saat jaringan tersedia.'
             : 'Manifes SO outbound berhasil dibuat.',
         icon: savedOffline
             ? Icons.cloud_off_rounded
@@ -306,24 +308,12 @@ class _CreateOutboundManifestModalState
             children: [
               const _FieldLabel('Pilih Customer / Pelanggan'),
               const SizedBox(height: 7),
-              DropdownButtonFormField<OutboundCustomer>(
+              SearchableDropdownFormField<OutboundCustomer>(
                 initialValue: _selectedCustomer,
-                isExpanded: true,
-                hint: const Text('Pilih customer...'),
-                items: _customers
-                    .map(
-                      (customer) => DropdownMenuItem(
-                        value: customer,
-                        child: Text(
-                          customer.code.isEmpty
-                              ? customer.name
-                              : '${customer.code} - ${customer.name}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
+                options: _customers,
+                labelBuilder: (customer) => customer.code.isEmpty
+                    ? customer.name
+                    : '${customer.code} - ${customer.name}',
                 onChanged: _isSubmitting
                     ? null
                     : (value) => setState(() => _selectedCustomer = value),
@@ -417,55 +407,13 @@ class _CreateOutboundManifestModalState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                DropdownButtonFormField<OutboundProductMaster>(
+                                SearchableDropdownFormField<
+                                  OutboundProductMaster
+                                >(
                                   initialValue: item.product,
-                                  isExpanded: true,
-                                  items: _products
-                                      .map(
-                                        (product) => DropdownMenuItem(
-                                          value: product,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                product.sku,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              Text(
-                                                product.name,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                                  selectedItemBuilder: (context) => _products
-                                      .map(
-                                        (product) => Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            product.sku,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
+                                  options: _products,
+                                  labelBuilder: (product) =>
+                                      '${product.sku} - ${product.name}',
                                   onChanged: _isSubmitting
                                       ? null
                                       : (value) {

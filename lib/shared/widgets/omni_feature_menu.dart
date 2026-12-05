@@ -1,235 +1,166 @@
 import 'package:flutter/material.dart' hide Text;
 import '../../core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
+import 'omni_app_bar.dart';
 
-Future<void> showOmniFeatureMenu(
-  BuildContext context, {
-  required ValueChanged<String> onSelect,
-}) async {
-  final location = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.white,
-    constraints: const BoxConstraints(maxWidth: 480),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetContext) => const _FeatureMenuSheet(),
-  );
-  if (context.mounted && location != null) onSelect(location);
-}
-
-class _FeatureMenuSheet extends ConsumerWidget {
-  const _FeatureMenuSheet();
+class OmniFeaturePage extends ConsumerWidget {
+  const OmniFeaturePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final tenantName = auth.tenantName ?? 'Gudang Malang (Hub Jatim)';
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 48,
-              height: 5,
-              decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: const OmniAppBar(),
+      body: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Fitur Lainnya',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 1),
-                    Text(
-                      'Pilih alur kerja gudang yang ingin dibuka',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+              const Text(
+                'Fitur Lainnya',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+              const SizedBox(height: 4),
+              const Text(
+                'Pilih alur kerja gudang yang ingin dibuka',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+
+              // Quick Session Status Header Strip
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  'Tenant: $tenantName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Group 1: Operasional Lapangan
+              const Text(
+                'OPERASIONAL LAPANGAN',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'RobotoMono',
+                  color: AppColors.textMuted,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              _buildFeatureTile(
+                context,
+                icon: Icons.swap_horiz_rounded,
+                iconColor: AppColors.warning,
+                iconBg: AppColors.warningLight,
+                iconBorder: AppColors.warningBorder,
+                title: 'Transfer Stok',
+                subtitle: 'Pindahkan item antar rak atau bay',
+                route: '/more/transfer',
+              ),
+              const SizedBox(height: 8),
+
+              _buildFeatureTile(
+                context,
+                icon: Icons.fact_check_outlined,
+                iconColor: AppColors.success,
+                iconBg: AppColors.successLight,
+                iconBorder: AppColors.successBorder,
+                title: 'Stok Opname',
+                subtitle: 'Audit siklus & hitung fisik per rak',
+                route: '/more/opname',
+              ),
+              const SizedBox(height: 16),
+
+              // Group 2: Sistem & Antrean Data
+              const Text(
+                'SISTEM & ANTREAN DATA',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'RobotoMono',
+                  color: AppColors.textMuted,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              _buildFeatureTile(
+                context,
+                icon: Icons.cloud_sync_rounded,
+                iconColor: AppColors.primary,
+                iconBg: AppColors.primaryLight,
+                iconBorder: AppColors.primaryBorder,
+                title: 'Sinkronisasi Data',
+                subtitle: 'Status antrean transaksi offline lokal',
+                route: '/more/sync',
+              ),
+              const SizedBox(height: 8),
+
+              _buildFeatureTile(
+                context,
+                icon: Icons.notifications_outlined,
+                iconColor: AppColors.primary,
+                iconBg: AppColors.primaryLight,
+                iconBorder: AppColors.primaryBorder,
+                title: 'Notifikasi Operasional',
+                subtitle: 'Pemberitahuan tugas & kedatangan kontainer',
+                route: '/notifications',
+              ),
+              const SizedBox(height: 16),
+
+              // Profile shortcut
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton.icon(
+                  onPressed: () => context.go('/more/profile'),
+                  icon: const Icon(Icons.person_outline_rounded, size: 16),
+                  label: const Text(
+                    'Buka Profil Operator',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppColors.surfaceAlt,
+                    foregroundColor: AppColors.textPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // Quick Session Status Header Strip
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceAlt,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Tenant: $tenantName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Group 1: Operasional Lapangan
-          const Text(
-            'OPERASIONAL LAPANGAN',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'RobotoMono',
-              color: AppColors.textMuted,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          _buildFeatureTile(
-            context,
-            icon: Icons.swap_horiz_rounded,
-            iconColor: AppColors.warning,
-            iconBg: AppColors.warningLight,
-            iconBorder: AppColors.warningBorder,
-            title: 'Transfer Stok',
-            subtitle: 'Pindahkan item antar rak atau bay',
-            route: '/more/transfer',
-          ),
-          const SizedBox(height: 8),
-
-          _buildFeatureTile(
-            context,
-            icon: Icons.fact_check_outlined,
-            iconColor: AppColors.success,
-            iconBg: AppColors.successLight,
-            iconBorder: AppColors.successBorder,
-            title: 'Stok Opname',
-            subtitle: 'Audit siklus & hitung fisik per rak',
-            route: '/more/opname',
-          ),
-          const SizedBox(height: 16),
-
-          // Group 2: Sistem & Antrean Data
-          const Text(
-            'SISTEM & ANTREAN DATA',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'RobotoMono',
-              color: AppColors.textMuted,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          _buildFeatureTile(
-            context,
-            icon: Icons.cloud_sync_rounded,
-            iconColor: AppColors.primary,
-            iconBg: AppColors.primaryLight,
-            iconBorder: AppColors.primaryBorder,
-            title: 'Sinkronisasi Data',
-            subtitle: 'Status antrean transaksi offline lokal',
-            route: '/more/sync',
-          ),
-          const SizedBox(height: 8),
-
-          _buildFeatureTile(
-            context,
-            icon: Icons.notifications_outlined,
-            iconColor: AppColors.primary,
-            iconBg: AppColors.primaryLight,
-            iconBorder: AppColors.primaryBorder,
-            title: 'Notifikasi Operasional',
-            subtitle: 'Pemberitahuan tugas & kedatangan kontainer',
-            route: '/notifications',
-          ),
-          const SizedBox(height: 16),
-
-          // Quick Profile Button in Sheet
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: TextButton.icon(
-              onPressed: () => Navigator.of(context).pop('/more/profile'),
-              icon: const Icon(Icons.person_outline_rounded, size: 16),
-              label: const Text(
-                'Buka Profil Operator',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: AppColors.surfaceAlt,
-                foregroundColor: AppColors.textPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildFeatureTile(
     BuildContext context, {
@@ -243,7 +174,7 @@ class _FeatureMenuSheet extends ConsumerWidget {
     Widget? badge,
   }) {
     return InkWell(
-      onTap: () => Navigator.of(context).pop(route),
+      onTap: () => context.go(route),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(12),

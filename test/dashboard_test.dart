@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:omni_warehouse_mob/features/dashboard/dashboard_repository.dart';
 import 'package:omni_warehouse_mob/features/dashboard/dashboard_screen.dart';
 import 'package:omni_warehouse_mob/shared/widgets/omni_bottom_nav.dart';
+import 'package:omni_warehouse_mob/shared/widgets/omni_feature_menu.dart';
 
 void main() {
   test('dashboard reads the global summary endpoint response', () async {
@@ -63,7 +64,8 @@ void main() {
     expect(summary.toJson(), isNot(contains('shift_name')));
   });
 
-  testWidgets('dashboard shows sync overview and routes quick action to inbound', (
+  testWidgets(
+      'dashboard shows sync overview and routes quick action to inbound', (
     tester,
   ) async {
     final router = GoRouter(
@@ -114,9 +116,7 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/more',
-                  builder: (context, state) => const Scaffold(
-                    body: Center(child: Text('More destination')),
-                  ),
+                  builder: (context, state) => const OmniFeaturePage(),
                   routes: [
                     GoRoute(
                       path: 'transfer',
@@ -194,9 +194,14 @@ void main() {
     expect(find.text('Transfer destination'), findsOneWidget);
   });
 
-  testWidgets('scanner button offers quick access to inbound, outbound, scan', (
+  testWidgets('bottom navigation fits and Lainnya opens as a page', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final router = GoRouter(
       initialLocation: '/dashboard',
       routes: [
@@ -247,7 +252,7 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/more',
-                  builder: (context, state) => const SizedBox.shrink(),
+                  builder: (context, state) => const OmniFeaturePage(),
                 ),
               ],
             ),
@@ -262,24 +267,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Akses cepat'));
-    await tester.pumpAndSettle();
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Inbound'), findsOneWidget);
+    expect(find.text('Scan'), findsNothing);
+    expect(find.text('Outbound'), findsOneWidget);
+    expect(find.text('Lainnya'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
-    expect(find.text('Akses Cepat'), findsOneWidget);
-    await tester.tap(find.text('Daftar Inbound'));
+    await tester.tap(find.text('Lainnya'));
     await tester.pumpAndSettle();
-    expect(find.text('Inbound destination'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Akses cepat'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Daftar Outbound'));
-    await tester.pumpAndSettle();
-    expect(find.text('Outbound destination'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Akses cepat'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Buka Scanner'));
-    await tester.pumpAndSettle();
-    expect(find.text('Scanner destination'), findsOneWidget);
+    expect(find.byType(OmniFeaturePage), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Scanner'), findsNothing);
+    expect(find.text('Transfer Stok'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

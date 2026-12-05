@@ -26,6 +26,7 @@ import '../../features/stock_transfer/transfer_transactions_screen.dart';
 import '../../features/stock_transfer/transfer_transaction_model.dart';
 import '../../features/sync/sync_screen.dart';
 import '../../shared/widgets/omni_bottom_nav.dart';
+import '../../shared/widgets/omni_feature_menu.dart';
 
 CustomTransitionPage<void> _buildFadePage({
   required LocalKey key,
@@ -61,8 +62,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       final isAuth = ref.read(authProvider).isAuthenticated;
-      final isOnAuthRoute =
-          state.matchedLocation == '/splash' ||
+      final isOnAuthRoute = state.matchedLocation == '/splash' ||
           state.matchedLocation == '/home' ||
           state.matchedLocation == '/login' ||
           state.matchedLocation.startsWith('/login/');
@@ -175,6 +175,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
+              GoRoute(
+                path: '/more',
+                builder: (context, state) => const OmniFeaturePage(),
+              ),
               GoRoute(
                 path: '/more/transfer',
                 builder: (context, state) => const TransferTransactionsScreen(),

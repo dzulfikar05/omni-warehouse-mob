@@ -9,12 +9,10 @@ import '../../features/notifications/notification_repository.dart';
 class OmniAppBar extends ConsumerWidget implements PreferredSizeWidget {
   const OmniAppBar({
     super.key,
-    this.isOnline = true,
     this.onLogoTap,
     this.onProfileTap,
   });
 
-  final bool isOnline;
   final VoidCallback? onLogoTap;
   final VoidCallback? onProfileTap;
 
@@ -101,7 +99,7 @@ class OmniAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ),
                 const SizedBox(width: 6),
 
-                // Right: Notifications Bell + Status Dot & Profile Capsule
+                // Right: Notifications Bell + Profile Capsule
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -159,25 +157,6 @@ class OmniAppBar extends ConsumerWidget implements PreferredSizeWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Live Network Status Dot
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isOnline
-                                    ? AppColors.success
-                                    : AppColors.danger,
-                                border: Border.all(
-                                  color: isOnline
-                                      ? const Color(0xFFD1FAE5)
-                                      : const Color(0xFFFFE4E6),
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-
                             // Initials Avatar Circle
                             Container(
                               width: 32,
